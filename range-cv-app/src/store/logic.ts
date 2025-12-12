@@ -1,0 +1,32 @@
+import { CVState, Theme } from "../types";
+const themeTotal = (t: Theme) => t.scores.frequency + t.scores.strength + t.scores.relevance;
+export const computeProgress = (s: CVState): CVState["progress"] => {
+  const p: Record<number, boolean> = {};
+  p[0] = s.level0Choice !== null;
+  p[1] = s.experiences.length >= (s.quickStart ? 10 : 15);
+  p[2] = s.experiences.every(e => e.categories.length >= 1) && s.themes.some(t => t.assignedExperienceIds.length>0);
+  const anyTotals = s.themes.some(t => themeTotal(t)>0);
+  const sorted = [...s.themes].sort((a,b)=>themeTotal(b)-themeTotal(a));
+  const top = s.topThemeIds.length ? s.topThemeIds : sorted.slice(0,5).map(t=>t.id);
+  p[3] = anyTotals && top.length===5;
+  p[4] = top.every(id => (s.descriptions[id] ?? "").trim().length >= (s.quickStart? 80: 120));
+  p[5] = top.every(id => (s.themes.find(t=>t.id===id)?.evidence.length ?? 0) >= (s.quickStart? 1 : 2));
+  p[6] = !!s.formatChoice;
+  p[7] = s.feedback.actions.length>=1 && s.feedback.adjustmentsMade;
+  p[8] = s.final.saved && s.final.backup && Object.values(s.final.integrated).some(Boolean) && (s.final.pitch.trim().length>=60);
+  return p;
+};
+export const computeAchievements = (s: CVState): string[] => {
+  const a = new Set<string>(s.achievements);
+  const p = computeProgress(s);
+  if (p[0]) a.add("Mindset Reset");
+  if (p[1]) a.add("Erfahrungs-Sammler");
+  if (p[2]) a.add("Muster-Erkennerin");
+  if (p[3]) a.add("Fokus-Finderin");
+  if (p[4]) a.add("Wortschmiedin");
+  if (p[5]) a.add("Beweisführerin");
+  if (p[6]) a.add("Designer");
+  if (p[7]) a.add("Reality-Check");
+  if (p[8]) a.add("Range-Master");
+  return Array.from(a);
+};
